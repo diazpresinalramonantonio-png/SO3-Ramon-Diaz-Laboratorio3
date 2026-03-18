@@ -1,24 +1,84 @@
-ls
-date
-sudo nano /etc/default/grub
-sudo grub2-mkconfig -o /boot/grub2/grub.cfg
-passwd 
-touch /.autorelabel
-exec /sbin/init
-sudo nano backup_home.sh
-sudo chmod +x backup_home.sh
-./backup_home.sh
-ls -l
-sudo nano ifconfig.sh
-sudo chmod +x ifconfig.sh
-./ifconfig.sh
-sudo dnf install -y openssh-server
-ip add
-ping 10.0.0.58
-sudo systemctl enable sshd
-sudo systemctl start sshd
-sudo systemctl status sshd
-ssh Ramon@10.0.0.58
-exit
-ssh-keygen
-notepad (Destino, Ruta)
+******************************************************************************************************************************************************************************************************************
+Práctica 1: Configuración de Boot y Recuperación
+******************************************************************************************************************************************************************************************************************
+1. Configurar tiempo de espera de GRUB (20 segundos)
+sudo vi /etc/default/grub: Abre el archivo de configuración principal de GRUB.
+
+Modifica la línea GRUB_TIMEOUT=5 por GRUB_TIMEOUT=20.
+
+sudo grub2-mkconfig -o /boot/grub2/grub.cfg: Genera el nuevo archivo de configuración para que los cambios surtan efecto al reiniciar.
+
+2. Método de recuperación de contraseña Root
+Si olvidas la clave en Rocky 9, sigue estos pasos:
+
+Reinicia y, en el menú de GRUB, presiona la tecla e sobre el kernel actual.
+
+Busca la línea que comienza con linux y, al final de la misma, agrega: rd.break.
+
+Presiona Ctrl + x para arrancar en modo de emergencia.
+
+mount -o remount,rw /sysroot: Monta el sistema de archivos con permisos de escritura.
+
+chroot /sysroot: Cambia la raíz al sistema real.
+
+passwd root: Ingresa la nueva contraseña.
+
+touch /.autorelabel: Obligatorio en Rocky/RHEL para que SELinux permita el cambio.
+
+exit y luego reboot.
+***************************************************************************************************************************************************************************************************************
+Práctica 2: Scripts de Automatización
+***************************************************************************************************************************************************************************************************************
+1. Backup comprimido con fecha y hora
+Crea el archivo backup.sh:
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#!/bin/bash
+# Formato de fecha solicitado: dd-mm-yyyy:hh:mm
+FECHA=$(date +"%d-%m-%Y:%H:%M")
+TARBALL="backup_home_$FECHA.tar.gz"
+
+tar -czf /tmp/$TARBALL /home/Ramon
+echo "Backup creado en /tmp/$TARBALL"
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+chmod +x backup.sh: Otorga permisos de ejecución.
+
+2. Script interactivo de red
+Crea el archivo info_red.sh:
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#!/bin/bash
+read -p "Ingrese el nombre que desea para el archivo: " NOMBRE
+# En Rocky 9 se prefiere 'ip addr', pero si usas 'ifconfig':
+ifconfig > ~/Desktop/$NOMBRE.txt
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+*********************************************************************************************************************************************************************************************************
+Práctica 3: Conectividad y SSH Key-Based Auth                                                                                                                                                           
+*********************************************************************************************************************************************************************************************************
+1. Configuración de Red y SSH
+Modo Bridge: Cambia la configuración en el software de virtualización (VirtualBox/VMware) a "Adaptador Puente".
+
+ip a: Verifica que la VM recibió una IP en el mismo rango que tu Windows (ej. 192.168.1.x).
+
+Habilitar SSH:
+
+sudo systemctl enable --now sshd: Inicia y habilita el servicio.
+
+sudo firewall-cmd --add-service=ssh --permanent: Abre el firewall.
+
+sudo firewall-cmd --reload: Aplica los cambios del firewall.
+
+2. Generación de Llaves (En Windows)
+Abre PowerShell o CMD en tu máquina host:
+
+ssh-keygen -t rsa: Presiona Enter para la ruta por defecto y deja el passphrase vacío.
+
+Las llaves se guardarán normalmente en C:\Users\TuUsuario\.ssh\id_rsa (privada) e id_rsa.pub (pública).
+
+3. Copiar llave y prueba de acceso
+Copiar llave pública a Linux: Desde Windows ejecuta:
+scp C:\Users\TuUsuario\.ssh\id_rsa.pub Ramon@IP_DE_LINUX:~/.ssh/authorized_keys
+(Nota: Asegúrate de que la carpeta .ssh exista en Linux con permisos 700).
+
+Prueba final: Desde Windows intenta:
+ssh Ramon@IP_DE_LINUX
+Si la configuración es correcta, entrarás directamente al prompt de Linux sin que el sistema te pida la contraseña.
